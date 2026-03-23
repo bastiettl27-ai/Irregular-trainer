@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Master Ettl Verb Trainer - Pro Edition</title>
+    <style>
+        :root { 
+            --bg-dark: #0f172a;
+            --bg-light: #1e293b;
+            --glass: rgba(15, 23, 42, 0.9); 
+            --glass-border: rgba(255, 255, 255, 0.1);
+            --tab-color: #4a90e2; 
+            --text-main: #f1f5f9;
+            --text-dim: #94a3b8;
+        }
+        
+        body { 
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; 
+            background: radial-gradient(circle at center, var(--bg-light) 0%, var(--bg-dark) 100%); 
+            min-height: 100vh; margin: 0; 
+            display: flex; justify-content: center; align-items: center; overflow: hidden; 
+            color: var(--text-main);
+        }
+        
+        canvas#fw { position: fixed; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+
+        .card { 
+            background: var(--glass); 
+            backdrop-filter: blur(25px); 
+            -webkit-backdrop-filter: blur(25px);
+            padding: 1.8rem; border-radius: 35px; text-align: center; 
+            width: 92%; max-width: 420px; 
+            border: 1px solid var(--glass-border); 
+            box-shadow: 0 25px 50px -12px rgba(0, 0, 0, 0.7), 0 0 30px -10px var(--tab-color); 
+            z-index: 10;
+            transition: all 0.5s ease;
+            position: relative;
+        }
+
+        .progress-container { width: 100%; height: 6px; background: rgba(255,255,255,0.05); border-radius: 10px; margin-bottom: 15px; overflow: hidden; }
+        #progress-bar { width: 0%; height: 100%; background: var(--tab-color); transition: width 0.4s ease; box-shadow: 0 0 10px var(--tab-color); }
+
+        .stats { display: flex; justify-content: space-between; font-weight: 700; font-size: 0.85rem; margin-bottom: 15px; color: var(--text-dim); }
+        .stats span { color: var(--tab-color); transition: color 0.5s; }
+
+        #display-word { font-size: 2.3rem; font-weight: 900; margin-bottom: 20px; min-height: 2.8rem; text-shadow: 0 0 20px rgba(255,255,255,0.1); }
+
+        .verb-inputs { display: flex; flex-direction: column; gap: 12px; }
+        input { 
+            width: 100%; padding: 16px; border: 2px solid transparent; border-radius: 18px; 
+            font-size: 16px; text-align: center; 
+            background: rgba(255,255,255,0.05); color: #ffffff; 
+            font-weight: 700; box-sizing: border-box; outline: none; transition: 0.3s;
+        }
+        input:focus { background: rgba(255,255,255,0.1); border-color: var(--tab-color); }
+        input:read-only { background: rgba(255,255,255,0.02) !important; color: var(--text-dim); border: none; font-weight: 400; }
+        
+        input.correct { border-color: #10b981 !important; background: rgba(16, 185, 129, 0.1) !important; box-shadow: 0 0 15px rgba(16, 185, 129, 0.2); }
+        input.wrong { border-color: #ef4444 !important; background: rgba(239, 68, 68, 0.1) !important; box-shadow: 0 0 15px rgba(239, 68, 68, 0.2); }
+
+        .btn { 
+            width: 100%; background: var(--tab-color); color: white; border: none; 
+            padding: 16px; border-radius: 18px; font-size: 1.1rem; font-weight: 800; 
+            cursor: pointer; margin-top: 15px; transition: 0.3s;
+            box-shadow: 0 10px 20px -5px rgba(0,0,0,0.3);
+        }
+        .btn:active { transform: scale(0.98); }
+
+        .btn-opt { background: rgba(255,255,255,0.05); color: var(--text-dim); border: 1px solid var(--glass-border); font-size: 0.9rem; margin-bottom: 10px; }
+        .btn-opt.active { background: var(--tab-color); color: white; border-color: transparent; box-shadow: 0 0 15px var(--tab-color); }
+
+        #feedback { font-size: 1rem; min-height: 1.5rem; margin-top: 15px; font-weight: 700; }
+        #game-ui, #finale { display: none; }
+        
+        .error-list { text-align: left; font-size: 0.8rem; max-height: 150px; overflow-y: auto; background: rgba(0,0,0,0.3); padding: 15px; border-radius: 20px; margin-top: 15px; border: 1px solid var(--glass-border); }
+        
+        .footer { margin-top: 25px; font-size: 0.7rem; font-weight: 800; letter-spacing: 2px; color: var(--text-dim); opacity: 0.6; text-transform: uppercase; }
+
+        @media (max-width: 480px) { .card { padding: 1.2rem; } #display-word { font-size: 1.9rem; } }
+    </style>
+</head>
+<body>
+
+<canvas id="fw"></canvas>
+
+<div class="card" id="main-card">
+    <div id="setup-ui">
+        <h2 style="margin-top:0; color: #fff; margin-bottom: 5px;">Verb Trainer Pro</h2>
+        <p style="font-size: 0.7rem; color: var(--tab-color); font-weight: 800; letter-spacing: 1px; margin-bottom: 25px; text-transform: uppercase;">Master Ettl Edition</p>
+        
+        <p style="font-size: 0.8rem; color: var(--text-dim);">PAKET:</p>
+        <button class="btn btn-opt active" id="p-starter" onclick="setPkg('starter')">Starter (Basic)</button>
+        <button class="btn btn-opt" id="p-inter" onclick="setPkg('inter')">Intermediate (Wechsel)</button>
+        <button class="btn btn-opt" id="p-adv" onclick="setPkg('adv')">Advanced (Schwer)</button>
+
+        <p style="font-size: 0.8rem; color: var(--text-dim); margin-top: 20px;">MODUS:</p>
+        <button class="btn btn-opt" id="lvl1" onclick="setLevel(1)">Level 1: Eine Lücke</button>
+        <button class="btn btn-opt" id="lvl2" onclick="setLevel(2)">Level 2: Zwei Lücken</button>
+        <button class="btn btn-opt active" id="lvl3" onclick="setLevel(3)">Level 3: Alle drei Lücken</button>
+        
+        <button class="btn" onclick="startGame()" style="background: #10b981; margin-top: 30px;">START TRAINING</button>
+    </div>
+
+    <div id="game-ui">
+        <div class="progress-container"><div id="progress-bar"></div></div>
+        <div class="stats">
+            <div>Score: <span id="count">0</span></div>
+            <div>Noch: <span id="rem">0</span></div>
+        </div>
+        <div id="display-word">Lade...</div>
+        <div class="verb-inputs">
+            <input type="text" id="inf" placeholder="Infinitive" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <input type="text" id="past" placeholder="Simple Past" autocomplete="off" autocapitalize="off" spellcheck="false">
+            <input type="text" id="part" placeholder="Past Participle" autocomplete="off" autocapitalize="off" spellcheck="false">
+        </div>
+        <button class="btn" onclick="check()">PRÜFEN</button>
+        <div id="feedback"></div>
+        <div class="footer">Master Ettl Edition</div>
+    </div>
+
+    <div id="finale">
+        <h2 style="color: #fff;">GESCHAFFT!</h2>
+        <div id="error-container"></div>
+        <button class="btn" id="retry-btn">FEHLER WIEDERHOLEN</button>
+        <button class="btn" onclick="location.reload()" style="background:rgba(255,255,255,0.05); margin-top: 10px;">ZUM MENÜ</button>
+        <div class="footer">Master Ettl Edition</div>
+    </div>
+</div>
+
+<script>
+    const allVerbs = [
+        {p:"starter", de:"sein", inf:"be", past:"was;were", part:"been"},
+        {p:"starter", de:"werden", inf:"become", past:"became", part:"become"},
+        {p:"starter", de:"beginnen", inf:"begin", past:"began", part:"begun"},
+        {p:"starter", de:"bringen", inf:"bring", past:"brought", part:"brought"},
+        {p:"starter", de:"kaufen", inf:"buy", past:"bought", part:"bought"},
+        {p:"starter", de:"kommen", inf:"come", past:"came", part:"come"},
+        {p:"starter", de:"tun; machen", inf:"do", past:"did", part:"done"},
+        {p:"starter", de:"trinken", inf:"drink", past:"drank", part:"drunk"},
+        {p:"starter", de:"essen", inf:"eat", past:"ate", part:"eaten"},
+        {p:"starter", de:"gehen", inf:"go", past:"went", part:"gone"},
+        {p:"starter", de:"haben", inf:"have", past:"had", part:"had"},
+        {p:"starter", de:"sehen", inf:"see", past:"saw", part:"seen"},
+        {p:"starter", de:"nehmen", inf:"take", past:"took", part:"taken"},
+        {p:"starter", de:"schneiden", inf:"cut", past:"cut", part:"cut"},
+        {p:"starter", de:"schlagen", inf:"hit", past:"hit", part:"hit"},
+        {p:"starter", de:"lassen", inf:"let", past:"let", part:"let"},
+        {p:"starter", de:"setzen; legen", inf:"put", past:"put", part:"put"},
+        {p:"starter", de:"lesen", inf:"read", past:"read", part:"read"},
+        
+        {p:"inter", de:"beißen", inf:"bite", past:"bit", part:"bitten"},
+        {p:"inter", de:"brechen", inf:"break", past:"broke", part:"broken"},
+        {p:"inter", de:"wählen", inf:"choose", past:"chose", part:"chosen"},
+        {p:"inter", de:"fahren", inf:"drive", past:"drove", part:"driven"},
+        {p:"inter", de:"fallen", inf:"fall", past:"fell", part:"fallen"},
+        {p:"inter", de:"fühlen", inf:"feel", past:"felt", part:"felt"},
+        {p:"inter", de:"vergessen", inf:"forget", past:"forgot", part:"forgotten"},
+        {p:"inter", de:"bekommen", inf:"get", past:"got", part:"got"},
+        {p:"inter", de:"wachsen", inf:"grow", past:"grew", part:"grown"},
+        {p:"inter", de:"hören", inf:"hear", past:"heard", part:"heard"},
+        {p:"inter", de:"verlieren", inf:"lose", past:"lost", part:"lost"},
+        {p:"inter", de:"reiten; fahren", inf:"ride", past:"rode", part:"ridden"},
+        {p:"inter", de:"laufen", inf:"run", past:"ran", part:"run"},
+        {p:"inter", de:"singen", inf:"sing", past:"sang", part:"sung"},
+        {p:"inter", de:"sitzen", inf:"sit", past:"sat", part:"sat"},
+        {p:"inter", de:"schlafen", inf:"sleep", past:"slept", part:"slept"},
+        {p:"inter", de:"sprechen", inf:"speak", past:"spoke", part:"spoken"},
+        {p:"inter", de:"schwimmen", inf:"swim", past:"swam", part:"swum"},
+        {p:"inter", de:"schreiben", inf:"write", past:"wrote", part:"written"},
+        {p:"inter", de:"gewinnen", inf:"win", past:"won", part:"won"},
+        {p:"inter", de:"tragen", inf:"wear", past:"wore", part:"worn"},
+        
+        {p:"adv", de:"handeln von", inf:"deal (with)", past:"dealt", part:"dealt"},
+        {p:"adv", de:"bluten", inf:"bleed", past:"bled", part:"bled"},
+        {p:"adv", de:"kämpfen", inf:"fight", past:"fought", part:"fought"},
+        {p:"adv", de:"fangen", inf:"catch", past:"caught", part:"caught"},
+        {p:"adv", de:"denken", inf:"think", past:"thought", part:"thought"},
+        {p:"adv", de:"schwören", inf:"swear", past:"swore", part:"sworn"},
+        {p:"adv", de:"stehlen", inf:"steal", past:"stole", part:"stolen"},
+        {p:"adv", de:"zeichnen", inf:"draw", past:"drew", part:"drawn"},
+        {p:"adv", de:"fliegen", inf:"fly", past:"flew", part:"flown"},
+        {p:"adv", de:"verstecken", inf:"hide", past:"hid", part:"hidden"},
+        {p:"adv", de:"halten", inf:"hold", past:"held", part:"held"},
+        {p:"adv", de:"weh tun", inf:"hurt", past:"hurt", part:"hurt"},
+        {p:"adv", de:"führen", inf:"lead", past:"led", part:"led"},
+        {p:"adv", de:"leihen", inf:"lend", past:"lent", part:"lent"},
+        {p:"adv", de:"liegen", inf:"lie", past:"lay", part:"lain"},
+        {p:"adv", de:"bezahlen", inf:"pay", past:"paid", part:"paid"},
+        {p:"adv", de:"klingeln", inf:"ring", past:"rang", part:"rung"},
+        {p:"adv", de:"verkaufen", inf:"sell", past:"sold", part:"sold"},
+        {p:"adv", de:"schütteln", inf:"shake", past:"shook", part:"shaken"},
+        {p:"adv", de:"scheinen", inf:"shine", past:"shone", part:"shone"},
+        {p:"adv", de:"schießen", inf:"shoot", past:"shot", part:"shot"},
+        {p:"adv", de:"zeigen", inf:"show", past:"showed", part:"shown"},
+        {p:"adv", de:"riechen", inf:"smell", past:"smelled;smelt", part:"smelled;smelt"},
+        {p:"adv", de:"ausgeben; verbringen", inf:"spend", past:"spent", part:"spent"},
+        {p:"adv", de:"lehren", inf:"teach", past:"taught", part:"taught"},
+        {p:"adv", de:"werfen", inf:"throw", past:"threw", part:"thrown"},
+        {p:"adv", de:"verstehen", inf:"understand", past:"understood", part:"understood"}
+    ];
+
+    let pool = []; let errorPool = []; let cur = null;
+    let score = 0; let attempts = 0; let totalInitial = 0;
+    let currentPkg = 'starter'; let currentLevel = 3;
+    const colors = ["#4a90e2", "#f97316", "#db2777", "#10b981", "#8b5cf6", "#ef4444"];
+
+    function setPkg(p) {
+        currentPkg = p;
+        document.querySelectorAll('[id^="p-"]').forEach(b => b.classList.remove('active'));
+        document.getElementById('p-' + p).classList.add('active');
+    }
+
+    function setLevel(l) {
+        currentLevel = l;
+        document.querySelectorAll('[id^="lvl"]').forEach(b => b.classList.remove('active'));
+        document.getElementById('lvl' + l).classList.add('active');
+    }
+
+    function startGame() {
+        pool = allVerbs.filter(v => v.p === currentPkg);
+        totalInitial = pool.length;
+        document.getElementById('setup-ui').style.display = 'none';
+        document.getElementById('game-ui').style.display = 'block';
+        updateTheme();
+        next();
+    }
+
+    function normalize(s) { return s.toLowerCase().replace(/\s+/g, "").trim(); }
+
+    function updateTheme() {
+        const colorIdx = Math.floor(score / 10) % colors.length;
+        const c = colors[colorIdx];
+        document.documentElement.style.setProperty('--tab-color', c);
+        return c;
+    }
+
+    function next() {
+        if (pool.length === 0) { showFinale(); return; }
+        attempts = 0;
+        cur = pool[Math.floor(Math.random() * pool.length)];
+        document.getElementById('display-word').innerText = cur.de;
+        
+        const inputs = [document.getElementById('inf'), document.getElementById('past'), document.getElementById('part')];
+        const forms = [cur.inf, cur.past, cur.part];
+        let indices = [0, 1, 2].sort(() => Math.random() - 0.5);
+        let lockedIndices = indices.slice(0, 3 - currentLevel);
+
+        inputs.forEach((input, i) => {
+            input.value = ""; input.className = ""; input.readOnly = false;
+            if (lockedIndices.includes(i)) {
+                input.value = forms[i].split(';')[0];
+                input.readOnly = true;
+            }
+        });
+        document.getElementById('rem').innerText = pool.length;
+        document.getElementById('progress-bar').style.width = ((totalInitial - pool.length) / totalInitial * 100) + "%";
+        const firstFree = inputs.find(i => !i.readOnly);
+        if(firstFree) firstFree.focus();
+    }
+
+    function check() {
+        const iFields = [document.getElementById('inf'), document.getElementById('past'), document.getElementById('part')];
+        const targets = [cur.inf, cur.past, cur.part];
+        let allCorrect = true;
+
+        iFields.forEach((field, idx) => {
+            if (field.readOnly) return;
+            const ok = targets[idx].split(';').map(normalize).includes(normalize(field.value));
+            field.className = ok ? "correct" : "wrong";
+            if (!ok) allCorrect = false;
+        });
+
+        if (allCorrect) {
+            score++;
+            const c = updateTheme();
+            document.getElementById('count').innerText = score;
+            document.getElementById('feedback').innerText = "✓ Richtig!";
+            document.getElementById('feedback').style.color = "#10b981";
+            pool = pool.filter(v => v !== cur);
+            if (score % 10 === 0 && pool.length > 0) fire(c);
+            setTimeout(next, 800);
+        } else {
+            attempts++;
+            if (attempts < 2) {
+                document.getElementById('feedback').innerText = "Schau nochmal genau hin...";
+                document.getElementById('feedback').style.color = "#f97316";
+                setTimeout(() => {
+                    iFields.forEach(f => { if(f.className === "wrong"){ f.value = ""; f.className = ""; }});
+                }, 800);
+            } else {
+                document.getElementById('feedback').innerText = `Lösung: ${cur.inf.replace(/;/g, "/")} | ${cur.past.replace(/;/g, "/")} | ${cur.part.replace(/;/g, "/")}`;
+                document.getElementById('feedback').style.color = "#ef4444";
+                if (!errorPool.find(e => e.inf === cur.inf)) errorPool.push(cur);
+                setTimeout(next, 3500);
+            }
+        }
+    }
+
+    function fire(color) {
+        const c = document.getElementById('fw'); const x = c.getContext('2d');
+        c.width = window.innerWidth; c.height = window.innerHeight;
+        let p = [];
+        for(let i=0; i<100; i++) p.push({x:c.width/2, y:c.height/2, dx:(Math.random()-0.5)*18, dy:(Math.random()-0.5)*18, col: color, a:1});
+        function draw() {
+            x.clearRect(0,0,c.width,c.height);
+            p.forEach(m => { m.x+=m.dx; m.y+=m.dy; m.dy+=0.22; m.a-=0.012; x.globalAlpha=m.a; x.fillStyle=m.col; x.beginPath(); x.arc(m.x,m.y,4,0,7); x.fill(); });
+            p = p.filter(m => m.a > 0); if(p.length > 0) requestAnimationFrame(draw);
+        } draw();
+    }
+
+    function showFinale() {
+        document.getElementById('game-ui').style.display = "none";
+        document.getElementById('finale').style.display = "block";
+        const container = document.getElementById('error-container');
+        if (errorPool.length > 0) {
+            container.innerHTML = `<div class="error-list">${errorPool.map(e => `<div><strong>${e.de}:</strong> ${e.inf}-${e.past}-${e.part}</div>`).join('')}</div>`;
+            document.getElementById('retry-btn').onclick = () => { pool = [...errorPool]; errorPool = []; totalInitial = pool.length; document.getElementById('game-ui').style.display = "block"; document.getElementById('finale').style.display = "none"; next(); };
+        } else {
+            container.innerHTML = "<p style='color: #10b981; font-weight: 800; font-size: 1.2rem;'>PERFEKTE RUNDE! 🏆</p>";
+            document.getElementById('retry-btn').style.display = "none";
+            fire(colors[Math.floor(score/10)%colors.length]);
+        }
+    }
+
+    document.addEventListener('keypress', e => { if(e.key === 'Enter') check(); });
+</script>
+</body>
+</html>
